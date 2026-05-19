@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Attendance Manager</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --secondary: #f5f6fa;
+            --dark: #2c3e50;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --text: #333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--secondary);
+            margin: 0;
+            padding: 20px;
+            color: var(--text);
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        /* Header & Date Picker */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        h1 { margin: 0; color: var(--dark); }
+        .header-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        input[type="date"], select {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+            outline: none;
+        }
+        select {
+            min-width: 200px;
+            cursor: pointer;
+        }
+
+        /* Dashboard Stats */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            color: white;
+        }
+        .stat-card h3 { margin: 0; font-size: 14px; opacity: 0.9; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-card p { font-size: 32px; font-weight: bold; margin: 10px 0 0 0; }
+        .bg-blue { background-color: var(--primary); }
+        .bg-green { background-color: var(--success); }
+        .bg-red { background-color: var(--danger); }
+
+        /* Sections */
+        .section {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .form-group {
+            flex: 1;
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            min-width: 300px;
+        }
+        .form-group h2 { margin-top: 0; font-size: 18px; }
+        .input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .input-row input, .input-row select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            flex: 1;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        .btn-add { background-color: var(--primary); color: white; width: 100%; }
+        .btn-add:hover { background-color: #357abd; }
+        .btn-export { background-color: var(--success); color: white; }
+        .btn-export:hover { background-color: #27ae60; }
+        /* Table */
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th { background-color: var(--dark); color: white; }
+        .course-tag {
+            background-color: #eee;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        /* Custom Checkbox */
+        .present-check {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+        .status-label {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .status-present { color: var(--success); }
+        .status-absent { color: var(--danger); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>📚 Class Attendance Manager</h1>
+        <div class="header-controls">
+            <select id="courseFilter" onchange="filterCourse()">
+                <option value="All">All Courses</option>
+                <!-- Options populated by JS -->
+            </select>
+            <input type="date" id="datePicker">
+        </div>
+    </header>
+
+    <!-- Dashboard Stats -->
+    <div class="dashboard">
+        <div class="stat-card bg-blue">
+            <h3>Total Students</h3>
+            <p id="totalCount">0</p>
+        </div>
+        <div class="stat-card bg-green">
+            <h3>Present Today</h3>
+            <p id="presentCount">0</p>
+        </div>
+        <div class="stat-card bg-red">
+            <h3>Absent Today</h3>
+            <p id="absentCount">0</p>
+        </div>
+    </div>
+
+    <!-- Input Form -->
+    <div class="section">
+        <div class="form-group">
+            <h2>Add New Student</h2>
+            <div class="input-row">
+                <input type="text" id="studentName" placeholder="Full Name (e.g. John Doe)">
+                <input type="text" id="rollNo" placeholder="Roll No. (e.g. CS-01)">
+            </div>
+            <div class="input-row">
+                <select id="studentCourse">
+                    <option value="" disabled selected>Select Course</option>
+                    <option value="B.A.">B.A. (Bachelor of Arts)</option>
+                    <option value="B.Sc.">B.Sc. (Bachelor of Science)</option>
+                    <option value="B.Com.">B.Com. (Bachelor of Commerce)</option>
+                    <option value="B.Tech.">B.Tech. (Bachelor of Technology)</option>
+                    <option value="B.E.">B.E. (Bachelor of Engineering)</option>
+                    <option value="B.Arch.">B.Arch. (Bachelor of Architecture)</option>
+                    <option value="BCA">BCA (Bachelor of Computer Applications)</option>
+                    <option value="BBA">BBA (Bachelor of Business Administration)</option>
+                    <option value="BMS">BMS (Bachelor of Management Studies)</option>
+                    <option value="B.Des.">B.Des. (Bachelor of Design)</option>
+                    <option value="BFA">BFA (Bachelor of Fine Arts)</option>
+                    <option value="B.Plan.">B.Plan. (Bachelor of Planning)</option>
+                    <option value="B.Voc.">B.Voc. (Bachelor of Vocation)</option>
+                    <option value="BHM">BHM (Bachelor of Hotel Management)</option>
+                    <option value="BJMC">BJMC (Bachelor of Journalism and Mass Communication)</option>
+                    <option value="B.El.Ed.">B.El.Ed. (Bachelor of Elementary Education)</option>
+                    <option value="B.P.Ed.">B.P.Ed. (Bachelor of Physical Education)</option>
+                    <option value="LLB">LLB (Bachelor of Laws)</option>
+                    <option value="B.A. LLB">B.A. LLB (Integrated Bachelor of Arts and Bachelor of Laws)</option>
+                    <option value="B.Com. LLB">B.Com. LLB (Integrated Bachelor of Commerce and Bachelor of Laws)</option>
+                    <option value="BBA LLB">BBA LLB (Integrated Bachelor of Business Administration and Bachelor of Laws)</option>
+                    <option value="MBBS">MBBS (Bachelor of Medicine and Bachelor of Surgery)</option>
+                    <option value="BDS">BDS (Bachelor of Dental Surgery)</option>
+                    <option value="B.Pharm.">B.Pharm. (Bachelor of Pharmacy)</option>
+                    <option value="BAMS">BAMS (Bachelor of Ayurvedic Medicine and Surgery)</option>
+                    <option value="BHMS">BHMS (Bachelor of Homeopathic Medicine and Surgery)</option>
+                    <option value="BUMS">BUMS (Bachelor of Unani Medicine and Surgery)</option>
+                    <option value="BNYS">BNYS (Bachelor of Naturopathy and Yogic Sciences)</option>
+                    <option value="BPT">BPT (Bachelor of Physiotherapy)</option>
+                    <option value="B.O.T.">B.O.T. (Bachelor of Occupational Therapy)</option>
+                    <option value="B.Sc. Nursing">B.Sc. Nursing (Bachelor of Science in Nursing)</option>
+                    <option value="B.V.Sc. & AH">B.V.Sc. & AH (Bachelor of Veterinary Science and Animal Husbandry)</option>
+                    <option value="B.F.Sc.">B.F.Sc. (Bachelor of Fisheries Science)</option>
+                    <option value="B.Sc. Agriculture">B.Sc. Agriculture (Bachelor of Science in Agriculture)</option>
+                </select>
+            </div>
+            <button class="btn-add" onclick="addStudent()">Add Student</button>
+        </div>        
+        <div class="form-group" style="display:flex; align-items:flex-end;">
+            <button class="btn-export" onclick="exportToExcel()">📥 Export to Excel</button>
+        </div>
+    </div>
+
+    <!-- Attendance List -->
+    <div class="table-container">
+        <h2>Daily Attendance Sheet</h2>
+        <table id="attendanceTable">
+            <thead>
+                <tr>
+                    <th>Roll No.</th>
+                    <th>Name</th>
+                    <th>Course</th>
+                    <th>Status</th>
+                    <th>Mark Present</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- Rows will be generated by JS -->
+            </tbody>
+        </table>
+    </div>
+</div>
+<script>
+    // --- Variables & Initialization ---
+    const datePicker = document.getElementById('datePicker');
+    const courseFilter = document.getElementById('courseFilter');
+    const tableBody = document.getElementById('tableBody');
+    
+    // Set default date to today
+    datePicker.valueAsDate = new Date();
+    let today = datePicker.value;
+    let currentFilter = "All";
+
+    // Load data from LocalStorage
+    let students = JSON.parse(localStorage.getItem('attendance_students')) || [];
+    let attendanceRecord = JSON.parse(localStorage.getItem('attendance_record')) || {};
+
+    // Populate Course Filter Dropdown dynamically based on added students
+    function updateCourseFilter() {
+        // Get unique courses
+        const courses = [...new Set(students.map(s => s.course))].sort();
+        
+        // Reset filter (keep "All")
+        courseFilter.innerHTML = '<option value="All">All Courses</option>';
+        
+        courses.forEach(c => {
+            if(c) {
+                const option = document.createElement('option');
+                option.value = c;
+                option.innerText = c;
+                courseFilter.appendChild(option);
+            }
+        });
+    }
+    // --- Event Listeners ---
+    datePicker.addEventListener('change', (e) => {
+        today = e.target.value;
+        renderTable();
+        updateDashboard();
+    });
+
+    // --- Core Functions ---
+    function addStudent() {
+        const nameInput = document.getElementById('studentName');
+        const rollInput = document.getElementById('rollNo');
+        const courseInput = document.getElementById('studentCourse');
+        const name = nameInput.value.trim();
+        const roll = rollInput.value.trim();
+        const course = courseInput.value;
+        if (name === "" || roll === "" || course === "") {
+            alert("Please fill in Name, Roll Number, and select a Course.");
+            return;
+        }
+
+        // Check for duplicate roll number
+        const exists = students.some(s => s.roll === roll);
+        if (exists) {
+            alert("A student with this Roll Number already exists!");
+            return;
+        }
+
+        // Add to array
+        students.push({ name, roll, course });
+        
+        // Save to local storage
+        localStorage.setItem('attendance_students', JSON.stringify(students));
+
+        // Clear inputs
+        nameInput.value = "";
+        rollInput.value = "";
+        courseInput.selectedIndex = 0; // Reset dropdown
+
+        // Refresh views
+        updateCourseFilter();
+        renderTable();
+        updateDashboard();
+    }
+    function filterCourse() {
+        currentFilter = courseFilter.value;
+        renderTable();
+        updateDashboard();
+    }
+    function toggleAttendance(roll) {
+        if (!attendanceRecord[today]) {
+            attendanceRecord[today] = [];
+        }
+        const index = attendanceRecord[today].indexOf(roll);
+        if (index === -1) {
+            attendanceRecord[today].push(roll);
+        } else {
+            attendanceRecord[today].splice(index, 1);
+        }
+        localStorage.setItem('attendance_record', JSON.stringify(attendanceRecord));
+        renderTable();
+        updateDashboard();
+    }
+    function renderTable() {
+        tableBody.innerHTML = "";
+        const presentList = attendanceRecord[today] || [];
+        
+        // Filter students by course if selected
+        let displayedStudents = students;
+        if (currentFilter !== "All") {
+            displayedStudents = students.filter(s => s.course === currentFilter);
+        }
+        displayedStudents.forEach(student => {
+            const isPresent = presentList.includes(student.roll);
+            const row = document.createElement('tr');       
+            row.innerHTML = `
+                <td><strong>${student.roll}</strong></td>
+                <td>${student.name}</td>
+                <td><span class="course-tag">${student.course}</span></td>
+                <td>
+                    <span class="status-label ${isPresent ? 'status-present' : 'status-absent'}">
+                        ${isPresent ? 'PRESENT' : 'ABSENT'}
+                    </span>
+                </td>
+                <td>
+                    <input type="checkbox" class="present-check" 
+                    ${isPresent ? 'checked' : ''} 
+                    onchange="toggleAttendance('${student.roll}')">
+                </td>
+            `;
+            tableBody.appendChild(row);
+        });
+    }
+    function updateDashboard() {
+        const presentList = attendanceRecord[today] || [];
+        
+        // Filter counts based on current course filter
+        let activeStudents = students;
+        if (currentFilter !== "All") {
+            activeStudents = students.filter(s => s.course === currentFilter);
+        }
+        const totalCount = activeStudents.length;
+        
+        // Count present students from the filtered list
+        let presentCount = 0;
+        activeStudents.forEach(s => {
+            if (presentList.includes(s.roll)) presentCount++;
+        });
+        const absentCount = totalCount - presentCount;
+        document.getElementById('totalCount').innerText = totalCount;
+        document.getElementById('presentCount').innerText = presentCount;
+        document.getElementById('absentCount').innerText = absentCount < 0 ? 0 : absentCount;
+    }
+    function exportToExcel() {
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += "Date,Roll Number,Name,Course,Status\n";
+
+        // Export based on filter
+        let exportList = students;
+        if (currentFilter !== "All") {
+            exportList = students.filter(s => s.course === currentFilter);
+        }
+        const presentList = attendanceRecord[today] || [];
+        exportList.forEach(student => {
+            const status = presentList.includes(student.roll) ? "Present" : "Absent";
+            let row = `${today},${student.roll},${student.name},${student.course},${status}`;
+            csvContent += row + "\n";
+        });
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        
+        // Filename includes course if filtered
+        const filename = currentFilter === "All" 
+            ? `Attendance_${today}.csv` 
+            : `Attendance_${currentFilter}_${today}.csv`;
+        link.setAttribute("download", filename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+    // Initial Render
+    updateCourseFilter();
+    renderTable();
+    updateDashboard();
+</script>
+</body>
+</html>
